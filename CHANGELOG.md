@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.21.1 (2026-11-29) — 自动清理 Codex 废弃配置键 disable_response_storage 与 multi_agent
+
+- ChatGPT 切换时自动清理 `config.toml` 顶层与 `[profiles.*]` 下已被新版 Codex 忽略的旧配置键 `disable_response_storage` 与 `multi_agent`（不影响无关段同名键，消除 Codex 配置页的 `unrecognized configuration settings` 提示）
+
 ## v1.21.0 (2026-11-24) — ChatGPT 页新增「仅中转站（无账号）」切换模式
 
 - ChatGPT 页「账号」下拉首位新增 **`不绑定账号 · 仅中转站`**，账号库为空时也可直接选择中转站完成一键切换

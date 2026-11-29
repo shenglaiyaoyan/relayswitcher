@@ -59,3 +59,30 @@ test('无命中时文本逐字节不变', () => {
   const t = 'model = "x"\n\n[mcp_servers.memory]\ncommand = "npx"\n';
   assert.equal(stripDeprecatedKeys(t), t);
 });
+
+test('摘除顶层与 profile 段下的废弃键 disable_response_storage 与 multi_agent', () => {
+  const out = stripDeprecatedKeys([
+    'multi_agent = true',
+    'disable_response_storage = true',
+    'model = "gpt-6.2-astra"',
+    '',
+    '[profiles.safe]',
+    'disable_response_storage = true',
+    'multi_agent = true',
+    '',
+    '[profiles.work]',
+    'disable_response_storage = false',
+    'model = "gpt-6.2-sol"',
+    '',
+    '[mcp_servers.custom]',
+    'multi_agent = true',
+    'disable_response_storage = true'
+  ].join('\n'));
+  const head = out.split(/\n\[/)[0];
+  assert.ok(!/^multi_agent\s*=/m.test(head), '顶层 multi_agent 被摘除');
+  assert.ok(!/^disable_response_storage\s*=/m.test(head), '顶层 disable_response_storage 被摘除');
+  assert.ok(head.includes('model = "gpt-6.2-astra"'), '顶层其它键保留');
+  assert.ok(!out.includes('[profiles.safe]'), '清空的 profile 段连段头一并移除');
+  assert.ok(out.includes('[profiles.work]\nmodel = "gpt-6.2-sol"'), '非空 profile 段摘除废弃键且保留其它键');
+  assert.ok(out.includes('[mcp_servers.custom]\nmulti_agent = true\ndisable_response_storage = true'), '无关段同名键不动');
+});

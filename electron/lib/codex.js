@@ -635,14 +635,20 @@ function extractRelayCandidates(text) {
  */
 const DEPRECATED_KEYS = [
   // 2026-09-30 客户端警告实锤:线程级 Guardian 上下文已永远开启,thread_context 失效
-  { section: 'features.guardianv2', key: 'thread_context' }
+  { section: 'features.guardianv2', key: 'thread_context' },
+  // 2026-11-29 Codex 0.171 配置页实锤:早期教程遗留的顶层 disable_response_storage 与 multi_agent 已忽略/废弃
+  { section: '', key: 'disable_response_storage' },
+  { section: '', key: 'multi_agent' }
 ];
 
 /** LF 域文本上游走废弃键(行级);仅在 LF 域调用(与 patchTopLevelKeys 同一管线) */
 function stripDeprecatedKeys(text) {
   if (!text) return text;
-  const isDeprecated = (section, key) => DEPRECATED_KEYS.some(d =>
-    (section === d.section || section.endsWith('.' + d.section)) && key === d.key);
+  const isDeprecated = (section, key) => DEPRECATED_KEYS.some(d => {
+    if (key !== d.key) return false;
+    if (d.section === '') return section === '' || /^profiles\.[^.]+$/.test(section);
+    return section === d.section || section.endsWith('.' + d.section);
+  });
   const lines = text.split('\n');
   const out = [];
   let section = '';

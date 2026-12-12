@@ -191,7 +191,7 @@ export default function App() {
       </main>
       {toast && (
         <div className={'toast ' + toast.kind} key={toast.id}>
-          <span className="t-ico"><Icon name={toast.kind === 'bad' ? 'alert' : 'check'} size={16} /></span>
+          <span className="t-ico"><Icon name={toast.kind === 'bad' || toast.kind === 'warn' ? 'alert' : 'check'} size={16} /></span>
           <span>{toast.msg}</span>
         </div>
       )}

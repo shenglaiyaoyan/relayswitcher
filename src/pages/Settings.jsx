@@ -97,7 +97,8 @@ export default function Settings({ state, refresh, toast, mode = 'global' }) {
       const r = await window.rs.checkUpdate();
       setUpdResult(r);
       if (r.found) toast(`发现新版本 v${r.version}`, 'ok');
-      else toast(r.error || '已是最新版', 'warn');
+      else if (r.error) toast('检查更新失败: ' + r.error, 'bad');
+      else toast('当前已是最新版本', 'ok');
     } catch (e) {
       setUpdResult({ found: false, error: e.message });
       toast('检查失败: ' + e.message, 'bad');
@@ -403,7 +404,13 @@ export default function Settings({ state, refresh, toast, mode = 'global' }) {
             </div>
           </div>
         )}
-        {updateResult && !updateResult.found && (
+        {updateResult && updateResult.error && (
+          <div className="row" style={{ marginTop: 10 }}>
+            <Icon name="alert" size={13} style={{ color: 'var(--bad)' }} />
+            <span style={{ color: 'var(--bad)', fontSize: 12 }}>检查更新失败：{updateResult.error}</span>
+          </div>
+        )}
+        {updateResult && !updateResult.found && !updateResult.error && (
           <div className="row" style={{ marginTop: 10 }}>
             <Icon name="check" size={13} style={{ color: 'var(--ok)' }} />
             <span className="muted">当前已是最新版本{updateResult.version ? ` (服务端 v${updateResult.version})` : ''}</span>

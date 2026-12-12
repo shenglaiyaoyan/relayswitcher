@@ -10,30 +10,76 @@
  * 事件统一经 rs:update-event 转发渲染层:{ev, info}
  * ev: checking | available | uptodate | progress | downloaded | error | retry
  */
-const { net } = require('electron');
+const REPO_LATEST_YML = 'https://github.com/shenglaiyaoyan/relayswitcher/releases/latest/download/latest.yml';
+const REPO_LATEST_API = 'https://api.github.com/repos/shenglaiyaoyan/relayswitcher/releases/latest';
 
-const REPO_LATEST = 'https://api.github.com/repos/shenglaiyaoyan/relayswitcher/releases/latest';
+function getDefaultFetch() {
+  try {
+    const { net } = require('electron');
+    if (net && typeof net.fetch === 'function') return (url, init) => net.fetch(url, init);
+  } catch { /* 纯 Node 测试环境回落 globalThis.fetch */ }
+  return (url, init) => globalThis.fetch(url, init);
+}
+
+/** 从 electron-builder 生成的 latest.yml 文本提取 version 字段 */
+function parseLatestYmlVersion(text) {
+  const m = String(text || '').match(/^\s*version:\s*['"]?([0-9]+\.[0-9]+\.[0-9]+(?:-[^\s'"]+)?)['"]?\s*$/m);
+  return m ? m[1] : null;
+}
+
+/** 语义化版本比较：remote 严格大于 current 返回 true */
+function isNewerVersion(remote, current) {
+  if (!remote) return false;
+  if (!current) return true;
+  const split = v => String(v).replace(/^v/i, '').split('-')[0].split('.').map(n => parseInt(n, 10) || 0);
+  const a = split(remote), b = split(current);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const da = a[i] || 0, db = b[i] || 0;
+    if (da !== db) return da > db;
+  }
+  return false;
+}
 
 /**
  * 对比远端 latest release 与当前版本。
- * @param {string} currentVersion 当前 app 版本(如 "1.11.0")
+ * 优先走 releases/latest/download/latest.yml（GitHub 静态下载通道，不吃 api.github.com 60次/h IP 限流）；
+ * 失败时再回落 GitHub REST API。
+ * @param {string} currentVersion 当前 app 版本(如 "1.21.2")
+ * @param {{ fetchImpl?: Function }} [opts]
  * @returns {Promise<{found:boolean, version?:string, url?:string, message?:string, error?:string}>}
  */
-async function checkUpdate(currentVersion) {
+async function checkUpdate(currentVersion, opts = {}) {
+  const fetchFn = opts.fetchImpl || getDefaultFetch();
+  const headers = { 'User-Agent': 'RelaySwitcher-Updater' };
+  let ymlErr = null;
   try {
-    const resp = await net.fetch(REPO_LATEST, {
-      headers: { 'User-Agent': 'RelaySwitcher-Updater' },
-      signal: AbortSignal.timeout(15000)
-    });
-    if (!resp.ok) return { found: false, error: 'GitHub API HTTP ' + resp.status };
+    const resp = await fetchFn(REPO_LATEST_YML, { headers, signal: AbortSignal.timeout(15000) });
+    if (resp.ok) {
+      const remote = parseLatestYmlVersion(await resp.text());
+      if (remote) {
+        return isNewerVersion(remote, currentVersion)
+          ? { found: true, version: remote }
+          : { found: false, version: remote, message: '当前已是最新版本' };
+      }
+      ymlErr = 'latest.yml 缺少有效版本号';
+    } else {
+      ymlErr = 'latest.yml HTTP ' + resp.status;
+    }
+  } catch (e) {
+    ymlErr = e.message;
+  }
+
+  try {
+    const resp = await fetchFn(REPO_LATEST_API, { headers, signal: AbortSignal.timeout(15000) });
+    if (!resp.ok) return { found: false, error: `检查更新失败 (${ymlErr}; GitHub API HTTP ${resp.status})` };
     const data = await resp.json();
     const remote = String(data.tag_name || '').replace(/^v/, '');
-    if (!currentVersion || remote === currentVersion) {
-      return { found: false, version: remote, message: '当前已是最新版本' };
-    }
-    return { found: true, version: remote };
+    if (!remote) return { found: false, error: 'GitHub API 返回版本号为空' };
+    return isNewerVersion(remote, currentVersion)
+      ? { found: true, version: remote }
+      : { found: false, version: remote, message: '当前已是最新版本' };
   } catch (e) {
-    return { found: false, error: e.message };
+    return { found: false, error: ymlErr || e.message };
   }
 }
 
@@ -196,4 +242,4 @@ function restartToInstall() {
   if (autoUpdater) autoUpdater.quitAndInstall(true, true);
 }
 
-module.exports = { checkUpdate, initAutoUpdater, downloadAndInstallUpdate, restartToInstall };
+module.exports = { checkUpdate, parseLatestYmlVersion, isNewerVersion, initAutoUpdater, downloadAndInstallUpdate, restartToInstall };

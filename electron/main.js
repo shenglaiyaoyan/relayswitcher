@@ -306,7 +306,9 @@ async function checkForUpdates() {
   if (win && !win.isDestroyed()) {
     win.webContents.send('rs:update-event', result.found
       ? { ev: 'available', info: { version: result.version, url: result.url } }
-      : { ev: 'uptodate', info: { version: result.version, message: result.message || result.error } });
+      : result.error
+        ? { ev: 'error', info: { message: result.error } }
+        : { ev: 'uptodate', info: { version: result.version, message: result.message } });
   }
   return result;
 }

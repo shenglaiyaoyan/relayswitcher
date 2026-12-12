@@ -17,11 +17,20 @@ test('catalog 条目结构合规(models 非空、slug 必有且唯一)', () => {
   assert.equal(new Set(slugs).size, slugs.length, 'slug 不得重复');
 });
 
-test('内置目录同步 Codex 0.170.0 官方目录：14 个模型，GPT-6.2 Sol / Astra 在最前且为原生参数', () => {
+test('内置目录同步 Codex 0.177.3 官方目录：15 个模型，GPT-6.3 Astra 在最前且为原生参数', () => {
   const d = JSON.parse(fs.readFileSync(CATALOG, 'utf8'));
-  assert.equal(d.models.length, 14);
-  assert.deepEqual(d.models.slice(0, 2).map(m => m.slug), ['gpt-6.2-sol', 'gpt-6.2-astra']);
+  assert.equal(d.models.length, 15);
+  assert.deepEqual(d.models.slice(0, 3).map(m => m.slug), ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.2-astra']);
   const bySlug = Object.fromEntries(d.models.map(m => [m.slug, m]));
+  const astra63 = bySlug['gpt-6.3-astra'];
+  assert.equal(astra63.display_name, 'GPT-6.3-Astra');
+  assert.equal(astra63.context_window, 272000);
+  assert.equal(astra63.max_context_window, 872000);
+  assert.equal(astra63.default_reasoning_level, 'low');
+  assert.deepEqual(astra63.supported_reasoning_levels.map(r => r.effort),
+    ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']);
+  assert.deepEqual(astra63.input_modalities, ['text', 'image', 'audio']);
+  assert.equal(astra63.minimal_client_version, '0.177.0');
   const six = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
   for (const [slug, ctx] of [['gpt-6.2-sol', 500000], ['gpt-6.2-astra', 272000], ['gpt-6.1-sol', 500000]]) {
     const m = bySlug[slug];

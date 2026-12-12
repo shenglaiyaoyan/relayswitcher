@@ -31,7 +31,8 @@
 | **Claude** | `builtin-claude` | Claude 5 / 5.5 / 4.7+ | `claude-opus-5*`, `claude-sonnet-5*`, `claude-haiku-5*`, `claude-fable*`, `claude-5*`, `claude-opus-4.8*`, `claude-opus-4.7*` | 1000000 / 128000 | `low,medium,high,xhigh,max` (`high`) | `text,image,pdf` · Temp `no` |
 | | `builtin-claude-4-6` | Claude 4.6 | `claude-opus-4.6*`, `claude-sonnet-4.6*`, `claude-haiku-4.6*`, `claude-4.6*` | 1000000 / 128000 | `low,medium,high,max` (`high`) | `text,image,pdf` |
 | | `builtin-claude-fallback` | Claude 4.5 及旧版 | `claude-*`（兜底） | 200000 / 64000 | `low,medium,high` (`high`) | `text,image,pdf` |
-| **GPT** | `builtin-gpt` | GPT 6.2 / 6.1 Sol / 6 Astra | `gpt-6.2-*`, `gpt-6.1-sol*`, `gpt-6-astra*` | 500000 / 128000 | `low,medium,high,xhigh,max` (`high`) | `text,image,pdf` · Temp `no` |
+| **GPT** | `builtin-gpt-6-3-astra` | GPT 6.3 Astra | `gpt-6.3*` | 500000 / 128000 | `low,medium,high,xhigh,max` (`high`) | `text,image,audio,pdf` · Temp `no`（v1.21.2 新增） |
+| | `builtin-gpt` | GPT 6.2 / 6.1 Sol / 6 Astra | `gpt-6.2-*`, `gpt-6.1-sol*`, `gpt-6-astra*` | 500000 / 128000 | `low,medium,high,xhigh,max` (`high`) | `text,image,pdf` · Temp `no` |
 | | `builtin-gpt-6-six` | GPT 6.1 Terra / 6 Sol·Luna / 5.6 | `gpt-6.1-terra*`, `gpt-6-sol*`, `gpt-6-luna*`, `gpt-5.6*`, `gpt-daybreak*` | 500000 / 128000 | `none,low,medium,high,xhigh,max` (`high`) | `text,image,pdf` |
 | | `builtin-gpt-5-4-mini` | GPT 5.4 Mini / Nano | `gpt-5.4-mini*`, `gpt-5.4-nano*` | 400000 / 128000 | `none,low,medium,high,xhigh` (`medium`) | `text,image` |
 | | `builtin-gpt-fallback` | GPT 5.5 / 通用 | `gpt-*`（兜底） | 500000 / 128000 | `none,low,medium,high,xhigh` (`high`) | `text,image,pdf` · Temp `no` |

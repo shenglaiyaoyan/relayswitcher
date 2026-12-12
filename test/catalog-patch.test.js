@@ -95,18 +95,21 @@ test('目录里没有 GPT-6.2（旧版 codex.exe 提取的目录）：不补入�
   assert.ok(!out.models.some(m => /^gpt-6\.2-/.test(m.slug)), '6.2 只做校准，不凭空补入');
 });
 
-test('真实内置目录过补丁：6.2 两款带 Ultra Fast，6.1-sol 保持官方 500K', () => {
+test('真实内置目录过补丁：GPT-6.3 Astra 居首仅保留官方 Fast，6.2 两款带 Ultra Fast，6.1-sol 保持官方 500K', () => {
   const real = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../resources/model-catalog.json'), 'utf8'));
   const out = applyCatalogPatch(real, { addMissing: true });
   const bySlug = Object.fromEntries(out.models.map(m => [m.slug, m]));
-  assert.equal(out.models.length, 13, '14 个减去退役的 gpt-5.6-terra');
+  assert.equal(out.models.length, 14, '15 个减去退役的 gpt-5.6-terra');
+  assert.equal(out.models[0].slug, 'gpt-6.3-astra');
+  assert.deepEqual(bySlug['gpt-6.3-astra'].service_tiers.map(t => t.id), ['priority'], '官方 Speed 文档 GPT-6.3 Astra 目前只有 Fast');
+  assert.deepEqual(bySlug['gpt-6.3-astra'].supported_reasoning_levels.map(r => r.effort),
+    ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']);
   for (const slug of ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-astra', 'gpt-6.1-sol']) {
     assert.ok(bySlug[slug].service_tiers.some(t => t.id === 'ultrafast'), slug + ' 有 Ultra Fast');
   }
   assert.equal(bySlug['gpt-6.2-sol'].context_window, 500000);
   assert.equal(bySlug['gpt-6.2-astra'].context_window, 272000);
   assert.equal(bySlug['gpt-6.1-sol'].context_window, 500000);
-  assert.equal(out.models[0].slug, 'gpt-6.2-sol');
   // 原生条目已存在 → 以它自己为底校准，不再抄 6-astra 的速度档、排序号和提示词
   const native = Object.fromEntries(real.models.map(m => [m.slug, m]));
   for (const slug of ['gpt-6-sol', 'gpt-6-luna']) {

@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 
 const load = () => import('../src/pages/opencode/templates.mjs');
 
-test('内置模板覆盖 11 个厂家共 37 个子系列且数据完整，每厂末尾恰有一个兜底', async () => {
+test('内置模板覆盖 11 个厂家共 38 个子系列且数据完整，每厂末尾恰有一个兜底', async () => {
   const t = await load();
   assert.deepEqual(t.TEMPLATE_GROUPS, ['Claude', 'GPT', 'Gemini', 'DeepSeek', 'GLM', 'Kimi', 'Qwen', 'Grok', 'MiniMax', 'Mistral', 'MiMo']);
-  assert.equal(t.BUILTIN_TEMPLATES.length, 37);
+  assert.equal(t.BUILTIN_TEMPLATES.length, 38);
   const ids = new Set();
   for (const x of t.BUILTIN_TEMPLATES) {
     assert.equal(x.builtin, true, x.name);
@@ -40,7 +40,11 @@ test('内置模板覆盖 11 个厂家共 37 个子系列且数据完整，每厂
   assert.equal(byId['builtin-claude'].temperature, 'no');
   assert.deepEqual(byId['builtin-claude-4-6'].efforts, ['low', 'medium', 'high', 'max']);
   assert.deepEqual(byId['builtin-claude-fallback'].limit, { context: 200000, output: 64000 });
-  // GPT 子系列：6.2/6.1-Sol/6-Astra 5 档，6.1-Terra/6-Sol/5.6 含 none 6 档，5.4-Mini 400K 无 pdf
+  // GPT 子系列：6.3 Astra 带 audio，6.2/6.1-Sol/6-Astra 5 档，6.1-Terra/6-Sol/5.6 含 none 6 档，5.4-Mini 400K 无 pdf
+  assert.deepEqual(byId['builtin-gpt-6-3-astra'].limit, { context: 500000, output: 128000 });
+  assert.deepEqual(byId['builtin-gpt-6-3-astra'].efforts, ['low', 'medium', 'high', 'xhigh', 'max']);
+  assert.equal(byId['builtin-gpt-6-3-astra'].temperature, 'no');
+  assert.deepEqual(byId['builtin-gpt-6-3-astra'].modalities.input, ['text', 'image', 'audio', 'pdf']);
   assert.deepEqual(byId['builtin-gpt'].limit, { context: 500000, output: 128000 });
   assert.deepEqual(byId['builtin-gpt-6-six'].efforts, ['none', 'low', 'medium', 'high', 'xhigh', 'max']);
   assert.deepEqual(byId['builtin-gpt-5-4-mini'].modalities.input, ['text', 'image']);
@@ -78,6 +82,9 @@ test('按模型名匹配：子系列分流、版本号 . 与 - 互通、中转�
   assert.equal(t.matchTemplate(list, 'anthropic/Claude-Sonnet-4.6').id, 'builtin-claude-4-6');
   assert.equal(t.matchTemplate(list, 'claude-sonnet-4-5-20250929').id, 'builtin-claude-fallback');
   assert.equal(t.matchTemplate(list, 'claude-3-5-sonnet-20241022').id, 'builtin-claude-fallback');
+  assert.equal(t.matchTemplate(list, 'gpt-6.3-astra').id, 'builtin-gpt-6-3-astra');
+  assert.equal(t.matchTemplate(list, 'openai/gpt-6.3-astra').id, 'builtin-gpt-6-3-astra');
+  assert.equal(t.matchTemplate(list, 'person-gpt-6-3-astra').id, 'builtin-gpt-6-3-astra');
   assert.equal(t.matchTemplate(list, 'gpt-6.2-sol').id, 'builtin-gpt');
   assert.equal(t.matchTemplate(list, 'gpt-6.1-terra').id, 'builtin-gpt-6-six');
   assert.equal(t.matchTemplate(list, 'gpt-5.4-mini').id, 'builtin-gpt-5-4-mini');
@@ -255,11 +262,12 @@ test('旧模板迁移与子系列补齐：旧布尔转三态、补入新增子�
       modalities: { input: ['text'], output: ['text'] }, efforts: [], effort: '', limit: { context: 1, output: 1 } }
   ];
   const resolved = t.resolveTemplates(stored);
-  assert.equal(resolved.length, 39, '2 个自定义 + 37 个内置全部补齐');
+  assert.equal(resolved.length, 40, '2 个自定义 + 38 个内置全部补齐');
   assert.deepEqual(resolved.slice(0, 2).map(x => x.id), ['c1', 'c2'], '自定义模板排在最前');
-  // v1.20.0 已存 36 条内置模板时升级，也自动补入 builtin-glm-5-4
-  const v1200Stored = t.BUILTIN_TEMPLATES.filter(x => x.id !== 'builtin-glm-5-4');
+  // v1.20.0 已存 36 条内置模板时升级，也自动补入 builtin-glm-5-4 与 builtin-gpt-6-3-astra
+  const v1200Stored = t.BUILTIN_TEMPLATES.filter(x => x.id !== 'builtin-glm-5-4' && x.id !== 'builtin-gpt-6-3-astra');
   assert.equal(t.matchTemplate(t.resolveTemplates(v1200Stored), 'GLM-5.4').id, 'builtin-glm-5-4');
+  assert.equal(t.matchTemplate(t.resolveTemplates(v1200Stored), 'gpt-6.3-astra').id, 'builtin-gpt-6-3-astra');
   const byId = Object.fromEntries(resolved.map(x => [x.id, x]));
   assert.equal(byId['builtin-claude'].reasoning, 'yes');
   assert.equal(byId['builtin-claude'].temperature, 'no');
@@ -299,11 +307,11 @@ test('store 持久化模板列表：未保存为 null，保存后重开仍在，
 
 test('模板列表：null 回退内置，恢复内置保留自定义，可由模型生成新模板', async () => {
   const t = await load();
-  assert.equal(t.resolveTemplates(null).length, 37);
+  assert.equal(t.resolveTemplates(null).length, 38);
   const custom = { ...t.BUILTIN_TEMPLATES[0], id: 'c1', name: '自定义', builtin: false };
   const changed = t.resolveTemplates([{ ...t.BUILTIN_TEMPLATES[0], limit: { context: 1, output: 1 } }, custom]);
   const reset = t.resetBuiltins(changed);
-  assert.equal(reset.length, 38);
+  assert.equal(reset.length, 39);
   assert.deepEqual(reset.find(x => x.id === t.BUILTIN_TEMPLATES[0].id).limit, { context: 1000000, output: 128000 });
   assert.ok(reset.some(x => x.id === 'c1'));
   const fromModel = t.templateFromModel({ id: 'acme-1', name: 'Acme', limit: { context: 5, output: 6 },

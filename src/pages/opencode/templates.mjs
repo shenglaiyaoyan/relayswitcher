@@ -22,7 +22,8 @@ export const BUILTIN_TEMPLATES = [
   tpl('Claude', 'builtin-claude-4-6', 'Claude 4.6', ['claude-opus-4.6*', 'claude-sonnet-4.6*', 'claude-haiku-4.6*', 'claude-4.6*'], 1000000, 128000, ['low', 'medium', 'high', 'max'], 'high', {}, ['text', 'image', 'pdf']),
   tpl('Claude', 'builtin-claude-fallback', 'Claude 4.5 及旧版', ['claude-*'], 200000, 64000, ['low', 'medium', 'high'], 'high', { fallback: true }, ['text', 'image', 'pdf']),
 
-  // GPT（4）
+  // GPT（5）
+  tpl('GPT', 'builtin-gpt-6-3-astra', 'GPT 6.3 Astra', ['gpt-6.3*'], 500000, 128000, ALL, 'high', { temperature: 'no' }, ['text', 'image', 'audio', 'pdf']),
   tpl('GPT', 'builtin-gpt', 'GPT 6.2 / 6.1 Sol / 6 Astra', ['gpt-6.2-*', 'gpt-6.1-sol*', 'gpt-6-astra*'], 500000, 128000, ALL, 'high', { temperature: 'no' }, ['text', 'image', 'pdf']),
   tpl('GPT', 'builtin-gpt-6-six', 'GPT 6.1 Terra / 6 Sol·Luna / 5.6', ['gpt-6.1-terra*', 'gpt-6-sol*', 'gpt-6-luna*', 'gpt-5.6*', 'gpt-daybreak*'], 500000, 128000, ['none', ...ALL], 'high', {}, ['text', 'image', 'pdf']),
   tpl('GPT', 'builtin-gpt-5-4-mini', 'GPT 5.4 Mini / Nano', ['gpt-5.4-mini*', 'gpt-5.4-nano*'], 400000, 128000, ['none', 'low', 'medium', 'high', 'xhigh'], 'medium', {}, ['text', 'image']),

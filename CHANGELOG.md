@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.21.3 (2026-12-12) — 修复检查更新吃 GitHub API 403 限流与报错误显已是最新
+
+- 检查更新改为优先读取 `releases/latest/download/latest.yml`（GitHub 静态下载通道，不走 `api.github.com`，彻底避开共享代理 IP 的 60 次/小时 `HTTP 403` 限流），并改用语义化版本比较
+- 修复检查更新报错时仍派发 `uptodate`、设置页误显示绿勾「当前已是最新版本」以及警告 toast 图标显示绿勾的问题
+
 ## v1.21.2 (2026-12-12) — 同步 Codex 0.177.3 官方目录（GPT-6.3 Astra）与 OpenCode 模板
 
 - **Codex 内置官方目录**：同步至 Codex `0.177.3` 原生 15 模型目录（过补丁后 14 个），新增 **`gpt-6.3-astra`**（居首位、`272K / 872K`、默认 `low`、7 档含 `ultra` 与持久模式 `persistent`、输入模态 `text, image, audio`、保留官方 `Fast` 速度档）；`gpt-6.2-astra` 描述与各模型排序跟随官方更新

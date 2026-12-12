@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.21.2 (2026-12-12) — 同步 Codex 0.177.3 官方目录（GPT-6.3 Astra）与 OpenCode 模板
+
+- **Codex 内置官方目录**：同步至 Codex `0.177.3` 原生 15 模型目录（过补丁后 14 个），新增 **`gpt-6.3-astra`**（居首位、`272K / 872K`、默认 `low`、7 档含 `ultra` 与持久模式 `persistent`、输入模态 `text, image, audio`、保留官方 `Fast` 速度档）；`gpt-6.2-astra` 描述与各模型排序跟随官方更新
+- **OpenCode 内置模板**：在 `GPT` 分组首位新增 **`GPT 6.3 Astra`**（`builtin-gpt-6-3-astra`，匹配 `gpt-6.3*`，`500K / 128K`、5 档默认 `high`、禁温度、输入模态 `text + image + audio + pdf`），已存模板升级自动补入
+- 实测：Codex `0.177.3` / `0.177.1` / `0.167` 均正常加载 14/14，隔离 OpenCode `2.5.1` 正常加载 38 × 3 = 114/114
+
 ## v1.21.1 (2026-11-29) — 自动清理 Codex 废弃配置键 disable_response_storage 与 multi_agent
 
 - ChatGPT 切换时自动清理 `config.toml` 顶层与 `[profiles.*]` 下已被新版 Codex 忽略的旧配置键 `disable_response_storage` 与 `multi_agent`（不影响无关段同名键，消除 Codex 配置页的 `unrecognized configuration settings` 提示）

@@ -58,7 +58,7 @@ test('ChatGPT 页兼容模式：开关随切换提交、改动待生效提示、
   const page = read('pages/Dashboard.jsx');
   assert.match(page, /<span className="cg-flabel">兼容模式<\/span>/);
   assert.match(page, /<Toggle on=\{compat\} onChange=\{setCompat\} disabled=\{switching\} \/>/);
-  assert.match(page, /doSwitch\(\{ accountId, relayId, catalogChoice, contextWindow: Number\(ctx\) \|\| null, compat \}\)/);
+  assert.match(page, /doSwitch\(\{ accountId, relayId, catalogChoice, contextWindow: Number\(ctx\) \|\| null, compat\b/);
   assert.match(page, /兼容模式改动需重新切换才生效/);
   assert.match(page, /关闭 · 直连中转/);
   assert.match(page, /已改写 \{cx\.rewritten\} 条/);

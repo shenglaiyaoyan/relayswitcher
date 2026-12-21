@@ -57,6 +57,7 @@ export default function Dashboard({ state: liveState, refresh, toast, goto }) {
   const [catalogChoice, setCatalogChoice] = useState('official'); // 官方目录 / 中转目录(v1.8.0:切换即切目录)
   const [ctx, setCtx] = useState(872000);
   const [compat, setCompat] = useState(false);
+  const [autoRestart, setAutoRestart] = useState(true);
   const [switching, setSwitching] = useState(false);
   const [done, setDone] = useState(null); // 'ok' | 'bad'
   const [codexWarn, setCodexWarn] = useState(null);
@@ -72,6 +73,7 @@ export default function Dashboard({ state: liveState, refresh, toast, goto }) {
   useEffect(() => {
     setCtx(status.contextWindow || settings.contextWindow || 872000);
     setCompat(status.compat ? !!status.compat.active : !!settings.compatMode);
+    setAutoRestart(settings.autoRestartCodex !== false);
   }, []); // eslint-disable-line
 
   useEffect(() => {
@@ -81,7 +83,7 @@ export default function Dashboard({ state: liveState, refresh, toast, goto }) {
       else setAccountId(NO_ACCOUNT);
     }
     if (!relayId && relays.length) setRelayId((status.activeRelay || relays[0]).id);
-  }, [accounts, relays, status.requiresOpenaiAuth, status.baseUrl]); // eslint-disable-line
+  }, [accounts, relays, status.requiresOpenaiAuth, status.baseUrl, status.activeRelay?.id]); // eslint-disable-line
 
   const loadBackups = async () => {
     if ((window.location.hash || '').includes('filled')) return;
@@ -144,10 +146,19 @@ export default function Dashboard({ state: liveState, refresh, toast, goto }) {
   const activeRelay = relays.find(r => r.id === relayId);
   const relayCount = activeRelay?.lastTest?.count ?? (activeRelay?.lastTest?.models || []).length;
 
+  const toggleAutoRestart = v => {
+    setAutoRestart(v);
+    window.rs.saveSettings?.({ autoRestartCodex: v }).catch(() => {});
+  };
+
   const doSwitch = async () => {
     if (!accountId || !relayId || switching) return;
     // 竞品工具状态顺手刷新(用户可能刚开了 CockpitTools)
     window.rs.detectRivals().then(r => setRivalWarn(r.running ? r.tools : null)).catch(() => {});
+    if (autoRestart) {
+      execSwitch({ autoStop: true, autoLaunch: true });
+      return;
+    }
     // Codex 客户端若在运行,退出时会用内存态覆盖写入 — 先警告
     try {
       const d = await window.rs.detectCodex();
@@ -167,20 +178,42 @@ export default function Dashboard({ state: liveState, refresh, toast, goto }) {
       if (r.ok) {
         setCodexWarn(null);
         toast('Codex 已关闭,继续切换', 'ok');
-        execSwitch();
+        execSwitch({ autoLaunch: autoRestart });
       } else toast('未能全部关闭(可能无权限),请手动退出后再切换', 'bad');
     } catch (e) { toast('关闭异常: ' + e.message, 'bad'); }
     finally { setStopping(false); }
   };
 
-  const execSwitch = async () => {
+  const execSwitch = async ({ autoStop = false, autoLaunch = false } = {}) => {
     if (!accountId || !relayId || switching) return;
     setSwitching(true); setDone(null); setLog([]); setShowLog(false);
     try {
-      const r = await window.rs.doSwitch({ accountId, relayId, catalogChoice, contextWindow: Number(ctx) || null, compat });
+      if (autoStop) {
+        const d = await window.rs.detectCodex().catch(() => ({ running: false, pids: [] }));
+        if (d.running) {
+          const stopped = await window.rs.stopCodex();
+          setLog(prev => [...prev, { name: '关闭 Codex', ok: !!stopped.ok, detail: stopped.ok ? `已结束 ${stopped.stoppedCount || d.pids.length} 个进程` : '未能全部关闭，请手动退出后再试' }]);
+          if (!stopped.ok) {
+            setDone('bad'); setShowLog(true);
+            toast('未能全部关闭 Codex（可能无权限），切换已中止', 'bad');
+            return;
+          }
+        }
+      }
+      const r = await window.rs.doSwitch({ accountId, relayId, catalogChoice, contextWindow: Number(ctx) || null, compat, autoRestartCodex: autoRestart });
       setDone(r.ok ? 'ok' : 'bad');
-      if (r.ok) toast('切换完成 — 重启 Codex 客户端后生效', 'ok');
-      else { toast('切换失败: ' + r.error, 'bad'); setShowLog(true); }
+      if (r.ok) {
+        if (autoLaunch && window.rs.startCodex) {
+          const lr = await window.rs.startCodex().catch(e => ({ ok: false, error: e.message }));
+          setLog(prev => [...prev, { name: '重启 Codex', ok: !!lr.ok, detail: lr.ok ? '已自动启动 Codex 桌面端' : lr.error }]);
+          if (lr.ok) toast('切换完成 — 已自动重新启动 Codex', 'ok');
+          else { toast('切换完成，但自动启动 Codex 失败: ' + lr.error, 'warn'); setShowLog(true); }
+        } else {
+          toast('切换完成 — 重启 Codex 客户端后生效', 'ok');
+        }
+      } else {
+        toast('切换失败: ' + r.error, 'bad'); setShowLog(true);
+      }
       await refresh(); await loadBackups();
     } catch (e) {
       setDone('bad'); setShowLog(true);
@@ -278,13 +311,19 @@ export default function Dashboard({ state: liveState, refresh, toast, goto }) {
                 <b>修复桌面版 call_id 报错</b>
                 <small>经本机代理把桌面版的页面记录改成普通消息再转给中转站。开启后 RelaySwitcher 需保持运行。</small>
               </div>
+              <span className="cg-flabel">自动重启</span>
+              <div className="cg-compat">
+                <Toggle on={autoRestart} onChange={toggleAutoRestart} disabled={switching} />
+                <b>切换时自动关闭并重开 Codex</b>
+                <small>写入配置前先关闭运行中的 Codex 桌面端，切换完成后自动重新打开生效。</small>
+              </div>
             </div>
             <button className={'cg-go' + (switching ? ' switching' : '')} disabled={switching || !relayId || !relays.length} onClick={doSwitch}>
-              {switching ? <><Spinner size={14} /> 切换中…</> : <><Icon name="relay" size={15} /> 立即切换</>}
+              {switching ? <><Spinner size={14} /> 切换中…</> : <><Icon name="relay" size={15} /> {autoRestart ? '立即切换并重启 Codex' : '立即切换'}</>}
             </button>
             {compatPending
               ? <p className="cg-go-hint pending">兼容模式改动需重新切换才生效</p>
-              : <p className="cg-go-hint">自动备份当前配置，完成后可回滚</p>}
+              : <p className="cg-go-hint">{autoRestart ? '自动关闭 Codex → 备份并切换 → 重新打开 Codex' : '自动备份当前配置，完成后可回滚'}</p>}
 
             <div className="cg-flow">
               <div className="cg-flow-head"><h3>切换流程</h3>

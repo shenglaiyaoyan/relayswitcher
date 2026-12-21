@@ -25,7 +25,8 @@ function createStore(userDataDir) {
     openAtLogin: false,
     compatMode: false,
     compatPort: 18767,
-    compatRelayId: ''
+    compatRelayId: '',
+    autoRestartCodex: true
   }, customModels: []};
 
   function load() {

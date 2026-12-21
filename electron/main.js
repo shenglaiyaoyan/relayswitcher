@@ -13,6 +13,7 @@ const { buildRelayCatalog } = require('./lib/relay-catalog');
 const { applyCatalogPatch } = require('./lib/catalog-patch');
 const oc = require('./lib/opencode');
 const { createCompatManager, compatBaseUrl, DEFAULT_COMPAT_PORT } = require('./lib/compat-manager');
+const codexProc = require('./lib/codex-process');
 
 const isDev = !!process.env.VITE_DEV;
 const SMOKE = process.argv.includes('--smoke');
@@ -45,13 +46,17 @@ function codexHome() {
 }
 
 function getState() {
-  const status = codex.getStatus(codexHome());
+  const rawStatus = codex.getStatus(codexHome());
   const relays = store.listRelays();
-  // 状态里附带匹配:当前 base_url 对应哪个中转站、account_id 对应哪个账号
-  const compatInfo = compat ? compat.info(status) : { active: false };
-  // 兼容模式下 base_url 是本机地址,按 compatRelayId 找回真实中转站
-  const activeRelay = relays.find(r => r.baseUrl === status.baseUrl)
-    || (compatInfo.relayId ? relays.find(r => r.id === compatInfo.relayId) : null) || null;
+  // 状态里附带匹配:当前配置(base_url + key/name)对应哪个中转站、account_id 对应哪个账号
+  const compatInfo = compat ? compat.info(rawStatus) : { active: false };
+  // 兼容模式下按 compatRelayId 找回真实中转站;直连模式下同 base_url 多中转站按 apiKey / name 精确匹配
+  const activeRelay = codex.matchActiveRelay(relays, rawStatus, {
+    getApiKey: id => store.getRelay(id).apiKey,
+    compatInfo
+  });
+  // 不把明文 experimental_bearer_token 暴露给渲染进程
+  const { providerApiKey: _omitProviderApiKey, ...status } = rawStatus;
   const accounts = store.listAccounts();
   const activeAccount = accounts.find(a => a.accountId && a.accountId === status.accountId) || null;
   // token 剩余寿命(从 auth.json 的 JWT exp 解出)
@@ -293,7 +298,11 @@ async function doSwitch(opts, event) {
     baseUrlOverride: opts.compat ? compatBaseUrl(compatPort) : null,
     onStep: (name, ok, detail) => sendStep(name, ok, detail)
   });
-  if (result.ok) store.saveSettings({ compatMode: !!opts.compat, compatRelayId: opts.compat ? relay.id : s.compatRelayId });
+  if (result.ok) {
+    const patch = { compatMode: !!opts.compat, compatRelayId: opts.compat ? relay.id : s.compatRelayId };
+    if (opts.autoRestartCodex !== undefined) patch.autoRestartCodex = !!opts.autoRestartCodex;
+    store.saveSettings(patch);
+  }
   await compat.sync(codex.getStatus(codexHome()));
   return result;
 }
@@ -355,23 +364,9 @@ async function refreshAccount(id) {
     rotated: !!j.refresh_token && j.refresh_token !== t.refresh_token };
 }
 
-/* Codex 客户端进程检测 */
+/* Codex 客户端进程检测 / 完整止停 / 重启 */
 async function detectCodexRunning() {
-  return new Promise((resolve) => {
-    const { execFile } = require('child_process');
-    // timeout: 系统进程枚举异常时 tasklist 可挂数分钟(2026-09-27 实测 2m03s,
-    // codex 桌面版更新后触发),超时按"未检测到"处理,绝不阻塞切换流程
-    execFile('tasklist', ['/FI', 'IMAGENAME eq codex.exe', '/FO', 'CSV', '/NH'],
-      { windowsHide: true, timeout: 5000 }, (err, stdout) => {
-      if (err) return resolve({ running: false, pids: [] });
-      const pids = [];
-      for (const line of String(stdout).split('\n')) {
-        const m = line.match(/^"codex\.exe","(\d+)"/i);
-        if (m) pids.push(m[1]);
-      }
-      resolve({ running: pids.length > 0, pids });
-    });
-  });
+  return codexProc.detectCodex();
 }
 
 /* 竞品工具检测(FEAT-002): CockpitTools / cc-switch / CLIProxyAPI 会回写 Codex 配置 */
@@ -388,13 +383,14 @@ async function detectRivalTools() {
   });
 }
 
-/* 一键止停 Codex(US-07): 强杀进程树后复查,以复查结果为准 */
+/* 一键止停 Codex(US-07): 完整结束 Codex 桌面端(ChatGPT.exe)+codex.exe+辅助进程并复查 */
 async function stopCodexRunning() {
-  const { execFile } = require('child_process');
-  await new Promise((res) => execFile('taskkill', ['/IM', 'codex.exe', '/F', '/T'],
-    { windowsHide: true, timeout: 8000 }, () => res()));
-  const d = await detectCodexRunning();
-  return { ok: !d.running, running: d.running };
+  return codexProc.stopCodex();
+}
+
+/* 重新启动 Codex 桌面端(OpenAI.Codex MSIX) */
+async function startCodexDesktop() {
+  return codexProc.launchCodexDesktop();
 }
 
 /* ---------------- IPC ---------------- */
@@ -413,9 +409,10 @@ function registerIpc() {
   ipcMain.handle('rs:deleteRelay', (_e, id) => { store.deleteRelay(id); return getState(); });
   ipcMain.handle('rs:testRelay', (_e, id) => testRelay(id));
   ipcMain.handle('rs:switch', (_e, opts) => doSwitch(opts));
-  // Codex 检测 + 一键止停(US-07) + 竞品工具检测(FEAT-002)
+  // Codex 检测 + 一键止停(US-07) + 自动重启 + 竞品工具检测(FEAT-002)
   ipcMain.handle('rs:detectCodex', () => detectCodexRunning());
   ipcMain.handle('rs:stopCodex', () => stopCodexRunning());
+  ipcMain.handle('rs:startCodex', () => startCodexDesktop());
   ipcMain.handle('rs:detectRivals', () => detectRivalTools());
   // 自动更新(检测走 GitHub API;下载安装走 electron-updater,失败降级浏览器下载)
   ipcMain.handle('rs:checkUpdate', () => checkForUpdates());

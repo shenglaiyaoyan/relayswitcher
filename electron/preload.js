@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('rs', {
   doSwitch: (opts) => ipcRenderer.invoke('rs:switch', opts),
   detectCodex: () => ipcRenderer.invoke('rs:detectCodex'),
   stopCodex: () => ipcRenderer.invoke('rs:stopCodex'),
+  startCodex: () => ipcRenderer.invoke('rs:startCodex'),
   detectRivals: () => ipcRenderer.invoke('rs:detectRivals'),
   checkUpdate: () => ipcRenderer.invoke('rs:checkUpdate'),
   installUpdate: () => ipcRenderer.invoke('rs:installUpdate'),

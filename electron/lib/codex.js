@@ -569,7 +569,8 @@ function getStatus(home) {
   const status = {
     home,
     configExists: meta != null,
-    model: null, modelProvider: null, baseUrl: null, requiresOpenaiAuth: null,
+    model: null, modelProvider: null, baseUrl: null, providerName: null, providerApiKey: null,
+    requiresOpenaiAuth: null,
     serviceTier: null, contextWindow: null, catalog: null,
     accountId: null, tomlOk: true
   };
@@ -584,6 +585,8 @@ function getStatus(home) {
       const prov = (cfg.model_providers || {})[cfg.model_provider || ''];
       if (prov) {
         status.baseUrl = prov.base_url || null;
+        status.providerName = prov.name || null;
+        status.providerApiKey = prov.experimental_bearer_token || null;
         status.requiresOpenaiAuth = prov.requires_openai_auth === true;
       }
     } catch {
@@ -678,10 +681,65 @@ function stripDeprecatedKeys(text) {
   return out.join('\n');
 }
 
+const normalizeRelayUrl = u => String(u || '').trim().replace(/\/+$/, '');
+
+/**
+ * 根据 Codex 当前配置匹配对应的中转站:
+ * 1. 兼容模式下优先按 compatInfo.relayId 找回真实中转站
+ * 2. 同 base_url 存在多个中转站(如同域名不同 key/渠道)时,优先按 apiKey 精确匹配,其次按 providerName 区分
+ * 3. 单候选或无法区分时兜底回落首个同 base_url 中转站,兼容旧配置与改过 key 的单站点场景
+ */
+function matchActiveRelay(relays, status, { getApiKey, compatInfo } = {}) {
+  const list = Array.isArray(relays) ? relays : [];
+  if (!status) return null;
+  if (compatInfo && compatInfo.active && compatInfo.relayId) {
+    const hit = list.find(r => r.id === compatInfo.relayId);
+    if (hit) return hit;
+  }
+  const curUrl = normalizeRelayUrl(status.baseUrl);
+  if (!curUrl) return null;
+  const candidates = list.filter(r => normalizeRelayUrl(r.baseUrl) === curUrl);
+  if (!candidates.length) {
+    return (compatInfo && compatInfo.relayId)
+      ? (list.find(r => r.id === compatInfo.relayId) || null)
+      : null;
+  }
+  if (candidates.length === 1) return candidates[0];
+
+  const curKey = typeof status.providerApiKey === 'string' ? status.providerApiKey : '';
+  const curName = typeof status.providerName === 'string' ? status.providerName : '';
+  const readKey = r => {
+    if (typeof r.apiKey === 'string') return r.apiKey;
+    if (typeof getApiKey === 'function') {
+      try { return String(getApiKey(r.id) || ''); } catch { return ''; }
+    }
+    return '';
+  };
+
+  if (curKey) {
+    const byKey = candidates.filter(r => readKey(r) === curKey);
+    if (byKey.length === 1) return byKey[0];
+    if (byKey.length > 1 && curName) {
+      const byKeyName = byKey.find(r => r.name === curName);
+      if (byKeyName) return byKeyName;
+    }
+    if (byKey.length > 0) return byKey[0];
+  }
+  if (curName) {
+    const byName = candidates.find(r => r.name === curName);
+    if (byName) return byName;
+  }
+  if (!curKey) {
+    const noKey = candidates.find(r => !readKey(r));
+    if (noKey) return noKey;
+  }
+  return candidates[0];
+}
+
 module.exports = {
   defaultCodexHome, readText, tomlStr, isValidProviderId,
   patchTopLevelKeys, readTopLevelKey, patchProviderBlock, buildAuthJson,
   stripDeprecatedKeys, DEPRECATED_KEYS,
-  backup, listBackups, restoreBackup, applySwitch, getStatus,
+  backup, listBackups, restoreBackup, applySwitch, getStatus, matchActiveRelay,
   extractRelayCandidates
 };

@@ -29,7 +29,8 @@ export const BUILTIN_TEMPLATES = [
   tpl('GPT', 'builtin-gpt-5-4-mini', 'GPT 5.4 Mini / Nano', ['gpt-5.4-mini*', 'gpt-5.4-nano*'], 400000, 128000, ['none', 'low', 'medium', 'high', 'xhigh'], 'medium', {}, ['text', 'image']),
   tpl('GPT', 'builtin-gpt-fallback', 'GPT 5.5 / 通用', ['gpt-*'], 500000, 128000, ['none', 'low', 'medium', 'high', 'xhigh'], 'high', { temperature: 'no', fallback: true }, ['text', 'image', 'pdf']),
 
-  // Gemini（5）
+  // Gemini（6）
+  tpl('Gemini', 'builtin-gemini-helium', 'Gemini Helium', ['gemini-helium*', 'gemini-4-helium*'], 1000000, 128000, ['minimal', 'low', 'medium', 'high', 'xhigh'], 'high', {}, ['text', 'image', 'video', 'audio', 'pdf']),
   tpl('Gemini', 'builtin-gemini-4-hydrogen', 'Gemini 4 Hydrogen', ['gemini-4-hydrogen*'], 1000000, 264000, ['low', 'medium', 'high', 'xhigh'], 'xhigh', {}, ['text', 'image', 'video', 'audio', 'pdf']),
   tpl('Gemini', 'builtin-gemini-4-neon', 'Gemini 4 Neon', ['gemini-4-neon*'], 1000000, 128000, ['low', 'medium', 'high', 'xhigh'], 'high', {}, ['text', 'image', 'video', 'audio', 'pdf']),
   tpl('Gemini', 'builtin-gemini-4-argon', 'Gemini 4 Argon / Carbon', ['gemini-4-argon*', 'gemini-4-carbon*'], 1000000, 128000, ['low', 'medium', 'high'], 'high', {}, ['text', 'image', 'video', 'audio', 'pdf']),
@@ -63,7 +64,8 @@ export const BUILTIN_TEMPLATES = [
   tpl('Grok', 'builtin-grok', 'Grok 4.5 / 4.6 / 4.7', ['grok-4.7*', 'grok-4.6*', 'grok-4.5*'], 500000, 500000, ['low', 'medium', 'high', 'xhigh'], 'high', {}, ['text', 'image', 'pdf']),
   tpl('Grok', 'builtin-grok-fallback', 'Grok 4.3 / 4.20', ['grok-*'], 1000000, 30000, ['low', 'medium', 'high', 'xhigh'], 'high', { fallback: true }, ['text', 'image', 'pdf']),
 
-  // MiniMax（3）
+  // MiniMax（4）
+  tpl('MiniMax', 'builtin-minimax-m4', 'MiniMax M4', ['minimax-m4*'], 1000000, 262144, ALL, 'max', { temperature: 'no' }, ['text', 'image', 'video', 'pdf']),
   tpl('MiniMax', 'builtin-minimax-m3-1', 'MiniMax M3.1 Flash', ['minimax-m3.1*'], 1000000, 524288, ALL, 'high', {}, ['text', 'image', 'video']),
   tpl('MiniMax', 'builtin-minimax', 'MiniMax M3', ['minimax-m3*'], 1000000, 524288, [], '', {}, ['text', 'image', 'video']),
   tpl('MiniMax', 'builtin-minimax-fallback', 'MiniMax M2.x', ['minimax-*'], 204800, 131072, [], '', { fallback: true }, ['text']),

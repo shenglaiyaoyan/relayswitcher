@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 
 const load = () => import('../src/pages/opencode/templates.mjs');
 
-test('内置模板覆盖 11 个厂家共 38 个子系列且数据完整，每厂末尾恰有一个兜底', async () => {
+test('内置模板覆盖 11 个厂家共 40 个子系列且数据完整，每厂末尾恰有一个兜底', async () => {
   const t = await load();
   assert.deepEqual(t.TEMPLATE_GROUPS, ['Claude', 'GPT', 'Gemini', 'DeepSeek', 'GLM', 'Kimi', 'Qwen', 'Grok', 'MiniMax', 'Mistral', 'MiMo']);
-  assert.equal(t.BUILTIN_TEMPLATES.length, 38);
+  assert.equal(t.BUILTIN_TEMPLATES.length, 40);
   const ids = new Set();
   for (const x of t.BUILTIN_TEMPLATES) {
     assert.equal(x.builtin, true, x.name);
@@ -48,7 +48,10 @@ test('内置模板覆盖 11 个厂家共 38 个子系列且数据完整，每厂
   assert.deepEqual(byId['builtin-gpt'].limit, { context: 500000, output: 128000 });
   assert.deepEqual(byId['builtin-gpt-6-six'].efforts, ['none', 'low', 'medium', 'high', 'xhigh', 'max']);
   assert.deepEqual(byId['builtin-gpt-5-4-mini'].modalities.input, ['text', 'image']);
-  // Gemini 4 四款与 3.x Flash 档位/输出细分
+  // Gemini Helium + 4 系与 3.x Flash 档位/输出细分
+  assert.deepEqual(byId['builtin-gemini-helium'].limit, { context: 1000000, output: 128000 });
+  assert.deepEqual(byId['builtin-gemini-helium'].efforts, ['minimal', 'low', 'medium', 'high', 'xhigh']);
+  assert.equal(byId['builtin-gemini-helium'].effort, 'high');
   assert.deepEqual(byId['builtin-gemini-4-hydrogen'].limit, { context: 1000000, output: 264000 });
   assert.deepEqual(byId['builtin-gemini-4-hydrogen'].efforts, ['low', 'medium', 'high', 'xhigh']);
   assert.equal(byId['builtin-gemini-4-hydrogen'].effort, 'xhigh');
@@ -70,6 +73,11 @@ test('内置模板覆盖 11 个厂家共 38 个子系列且数据完整，每厂
   assert.deepEqual(byId['builtin-glm-5-3-flash'].modalities.input, ['text', 'image', 'video', 'pdf']);
   assert.deepEqual(byId['builtin-glm'].modalities.input, ['text']);
   assert.deepEqual(byId['builtin-glm'].limit, { context: 1000000, output: 128000 });
+  // MiniMax M4：1M/256K，5 档默认 max，禁 Temp
+  assert.deepEqual(byId['builtin-minimax-m4'].limit, { context: 1000000, output: 262144 });
+  assert.deepEqual(byId['builtin-minimax-m4'].efforts, ['low', 'medium', 'high', 'xhigh', 'max']);
+  assert.equal(byId['builtin-minimax-m4'].effort, 'max');
+  assert.equal(byId['builtin-minimax-m4'].temperature, 'no');
   // Codestral / Devstral 不支持推理
   assert.equal(byId['builtin-mistral-code'].reasoning, 'no');
   assert.deepEqual(byId['builtin-mistral-code'].efforts, []);
@@ -89,6 +97,10 @@ test('按模型名匹配：子系列分流、版本号 . 与 - 互通、中转�
   assert.equal(t.matchTemplate(list, 'gpt-6.1-terra').id, 'builtin-gpt-6-six');
   assert.equal(t.matchTemplate(list, 'gpt-5.4-mini').id, 'builtin-gpt-5-4-mini');
   assert.equal(t.matchTemplate(list, 'gpt-5.5').id, 'builtin-gpt-fallback');
+  assert.equal(t.matchTemplate(list, 'gemini-helium').id, 'builtin-gemini-helium');
+  assert.equal(t.matchTemplate(list, 'google/gemini-helium').id, 'builtin-gemini-helium');
+  assert.equal(t.matchTemplate(list, 'gemini-4-helium').id, 'builtin-gemini-helium');
+  assert.equal(t.matchTemplate(list, 'person-gemini-helium').id, 'builtin-gemini-helium');
   assert.equal(t.matchTemplate(list, 'gemini-4-hydrogen').id, 'builtin-gemini-4-hydrogen');
   assert.equal(t.matchTemplate(list, 'gemini-4-neon').id, 'builtin-gemini-4-neon');
   assert.equal(t.matchTemplate(list, 'gemini-4-carbon').id, 'builtin-gemini-4-argon');
@@ -116,6 +128,9 @@ test('按模型名匹配：子系列分流、版本号 . 与 - 互通、中转�
   assert.equal(t.matchTemplate(list, 'qwen4-max').id, 'builtin-qwen-4-max');
   assert.equal(t.matchTemplate(list, 'qwen3.8-omni-flash').id, 'builtin-qwen-3-8-omni');
   assert.equal(t.matchTemplate(list, 'qwen3.8-max').id, 'builtin-qwen');
+  assert.equal(t.matchTemplate(list, 'minimax-m4').id, 'builtin-minimax-m4');
+  assert.equal(t.matchTemplate(list, 'dihuang-workbuddy/minimax-m4').id, 'builtin-minimax-m4');
+  assert.equal(t.matchTemplate(list, 'MiniMax-M4').id, 'builtin-minimax-m4');
   assert.equal(t.matchTemplate(list, 'MiniMax-M3.1-Flash').id, 'builtin-minimax-m3-1');
   assert.equal(t.matchTemplate(list, 'MiniMax-M3').id, 'builtin-minimax');
   assert.equal(t.matchTemplate(list, 'MiniMax-M2.7').id, 'builtin-minimax-fallback');
@@ -262,12 +277,14 @@ test('旧模板迁移与子系列补齐：旧布尔转三态、补入新增子�
       modalities: { input: ['text'], output: ['text'] }, efforts: [], effort: '', limit: { context: 1, output: 1 } }
   ];
   const resolved = t.resolveTemplates(stored);
-  assert.equal(resolved.length, 40, '2 个自定义 + 38 个内置全部补齐');
+  assert.equal(resolved.length, 42, '2 个自定义 + 40 个内置全部补齐');
   assert.deepEqual(resolved.slice(0, 2).map(x => x.id), ['c1', 'c2'], '自定义模板排在最前');
-  // v1.20.0 已存 36 条内置模板时升级，也自动补入 builtin-glm-5-4 与 builtin-gpt-6-3-astra
-  const v1200Stored = t.BUILTIN_TEMPLATES.filter(x => x.id !== 'builtin-glm-5-4' && x.id !== 'builtin-gpt-6-3-astra');
+  // 存量升级自动补入新增内置模板（glm-5.4 / gpt-6.3-astra / gemini-helium / minimax-m4）
+  const v1200Stored = t.BUILTIN_TEMPLATES.filter(x => !['builtin-glm-5-4', 'builtin-gpt-6-3-astra', 'builtin-gemini-helium', 'builtin-minimax-m4'].includes(x.id));
   assert.equal(t.matchTemplate(t.resolveTemplates(v1200Stored), 'GLM-5.4').id, 'builtin-glm-5-4');
   assert.equal(t.matchTemplate(t.resolveTemplates(v1200Stored), 'gpt-6.3-astra').id, 'builtin-gpt-6-3-astra');
+  assert.equal(t.matchTemplate(t.resolveTemplates(v1200Stored), 'gemini-helium').id, 'builtin-gemini-helium');
+  assert.equal(t.matchTemplate(t.resolveTemplates(v1200Stored), 'minimax-m4').id, 'builtin-minimax-m4');
   const byId = Object.fromEntries(resolved.map(x => [x.id, x]));
   assert.equal(byId['builtin-claude'].reasoning, 'yes');
   assert.equal(byId['builtin-claude'].temperature, 'no');
@@ -307,11 +324,11 @@ test('store 持久化模板列表：未保存为 null，保存后重开仍在，
 
 test('模板列表：null 回退内置，恢复内置保留自定义，可由模型生成新模板', async () => {
   const t = await load();
-  assert.equal(t.resolveTemplates(null).length, 38);
+  assert.equal(t.resolveTemplates(null).length, 40);
   const custom = { ...t.BUILTIN_TEMPLATES[0], id: 'c1', name: '自定义', builtin: false };
   const changed = t.resolveTemplates([{ ...t.BUILTIN_TEMPLATES[0], limit: { context: 1, output: 1 } }, custom]);
   const reset = t.resetBuiltins(changed);
-  assert.equal(reset.length, 39);
+  assert.equal(reset.length, 41);
   assert.deepEqual(reset.find(x => x.id === t.BUILTIN_TEMPLATES[0].id).limit, { context: 1000000, output: 128000 });
   assert.ok(reset.some(x => x.id === 'c1'));
   const fromModel = t.templateFromModel({ id: 'acme-1', name: 'Acme', limit: { context: 5, output: 6 },
